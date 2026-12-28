@@ -1,0 +1,2382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inkwell Notes</title>
+<style>
+  :root {
+    --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-reading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --editor-size: 15px;
+
+    /* Dark theme */
+    --bg-rail: #121215;
+    --bg-sidebar: #17171b;
+    --bg-editor: #1c1c21;
+    --bg-preview: #1a1a1f;
+    --bg-elevated: #23232a;
+    --bg-hover: #2a2a33;
+    --bg-active: rgba(139, 124, 246, 0.16);
+    --bg-input: #141418;
+    --border: #2a2a32;
+    --border-subtle: #222229;
+
+    --text-primary: #e8e8ee;
+    --text-secondary: #a1a1b0;
+    --text-muted: #6e6e7e;
+
+    --accent: #8b7cf6;
+    --accent-hover: #a093fa;
+    --accent-soft: rgba(139, 124, 246, 0.15);
+    --danger: #f06e6e;
+    --warning: #e5b567;
+    --success: #6ec496;
+    --info: #69b4e8;
+    --mark-bg: rgba(229, 181, 103, 0.28);
+    --code-bg: #131317;
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
+    --radius: 8px;
+    --radius-sm: 5px;
+  }
+
+  [data-theme="light"] {
+    --bg-rail: #eceef2;
+    --bg-sidebar: #f4f5f7;
+    --bg-editor: #ffffff;
+    --bg-preview: #fcfcfd;
+    --bg-elevated: #ffffff;
+    --bg-hover: #e7e9ef;
+    --bg-active: rgba(103, 84, 224, 0.12);
+    --bg-input: #ffffff;
+    --border: #dfe2e8;
+    --border-subtle: #ebedf2;
+
+    --text-primary: #1d1e24;
+    --text-secondary: #565966;
+    --text-muted: #8b8f9e;
+
+    --accent: #6754e0;
+    --accent-hover: #5340cc;
+    --accent-soft: rgba(103, 84, 224, 0.1);
+    --danger: #d64545;
+    --warning: #c2851d;
+    --success: #2a8a5b;
+    --info: #2573b8;
+    --mark-bg: rgba(247, 209, 98, 0.45);
+    --code-bg: #f3f4f7;
+    --shadow-lg: 0 18px 48px rgba(24, 28, 40, 0.18);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: var(--font-ui);
+    background: var(--bg-editor);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  button, input, textarea, select { font-family: inherit; color: inherit; }
+  button {
+    border: none; background: transparent; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm); transition: background 0.12s, color 0.12s;
+  }
+  button:hover { background: var(--bg-hover); }
+  button:active { transform: translateY(0.5px); }
+  svg { flex-shrink: 0; }
+
+  .app {
+    display: flex; height: 100vh; width: 100vw; overflow: hidden;
+  }
+
+  /* Left Activity Rail */
+  .rail {
+    width: 46px; flex-shrink: 0;
+    background: var(--bg-rail);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 0; gap: 4px; user-select: none;
+  }
+  .rail-brand {
+    width: 30px; height: 30px; border-radius: 7px;
+    background: var(--bg-active);
+    border: 1px solid var(--border);
+    color: var(--accent); font-weight: 700; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 8px;
+  }
+  .rail-btn {
+    width: 34px; height: 34px; color: var(--text-muted); position: relative;
+  }
+  .rail-btn:hover { color: var(--text-primary); }
+  .rail-btn.active { color: var(--accent); background: var(--bg-active); }
+  .rail-btn.active::before {
+    content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px;
+    width: 2.5px; border-radius: 2px; background: var(--accent);
+  }
+  .rail-spacer { flex: 1; }
+
+  /* Left Sidebar */
+  .sidebar {
+    width: 256px; min-width: 170px; max-width: 480px; flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sidebar.hidden { display: none; }
+  .sidebar-header {
+    height: 40px; padding: 0 10px 0 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border-subtle); flex-shrink: 0;
+  }
+  .sidebar-title {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--text-secondary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sidebar-actions { display: flex; gap: 2px; }
+  .icon-btn { width: 26px; height: 26px; color: var(--text-secondary); }
+  .icon-btn:hover { color: var(--text-primary); }
+  .icon-btn.active { color: var(--accent); background: var(--bg-active); }
+
+  .sidebar-body { flex: 1; overflow-y: auto; padding: 6px; }
+  .sidebar-search-wrap { padding: 8px 8px 4px; flex-shrink: 0; }
+  .sidebar-input {
+    width: 100%; height: 30px; padding: 0 10px; font-size: 13px;
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); outline: none;
+  }
+  .sidebar-input:focus { border-color: var(--accent); }
+
+  /* Tree */
+  .tree-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 8px; border-radius: var(--radius-sm);
+    font-size: 13px; color: var(--text-secondary);
+    cursor: pointer; user-select: none; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .tree-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .tree-item.active { background: var(--bg-active); color: var(--text-primary); font-weight: 500; }
+  .tree-item .chevron {
+    width: 14px; height: 14px; color: var(--text-muted);
+    transition: transform 0.14s; flex-shrink: 0;
+  }
+  .tree-item.open > .chevron { transform: rotate(90deg); }
+  .tree-item .item-label { overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .tree-item .item-star { color: var(--warning); font-size: 11px; flex-shrink: 0; }
+  .tree-item .item-ext {
+    font-size: 10px; color: var(--text-muted); padding: 0 4px;
+    border: 1px solid var(--border); border-radius: 3px;
+  }
+  .tree-children { padding-left: 14px; }
+  .tree-empty {
+    padding: 18px 12px; font-size: 12.5px; color: var(--text-muted);
+    text-align: center; line-height: 1.5;
+  }
+
+  /* Search / Tags / Starred items */
+  .search-card {
+    padding: 7px 9px; border-radius: var(--radius-sm);
+    cursor: pointer; margin-bottom: 4px;
+    border: 1px solid transparent;
+  }
+  .search-card:hover { background: var(--bg-hover); }
+  .search-card-title { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+  .search-card-path { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+  .search-snippet {
+    font-size: 11.5px; color: var(--text-secondary); line-height: 1.4;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .search-snippet mark { background: var(--mark-bg); color: var(--text-primary); border-radius: 2px; padding: 0 2px; }
+
+  .tag-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 9px; border-radius: var(--radius-sm); font-size: 13px;
+    cursor: pointer; color: var(--text-secondary);
+  }
+  .tag-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .tag-row.active { background: var(--bg-active); color: var(--accent); font-weight: 500; }
+  .tag-count { font-size: 11px; color: var(--text-muted); }
+
+  /* Resize Handle */
+  .resizer {
+    width: 4px; cursor: col-resize; flex-shrink: 0;
+    background: transparent; transition: background 0.12s;
+    margin-left: -2px; z-index: 5;
+  }
+  .resizer:hover, .resizer.dragging { background: var(--accent); }
+
+  /* Main Workspace */
+  .main {
+    flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+    background: var(--bg-editor);
+  }
+
+  /* Tab Bar */
+  .tabbar {
+    height: 40px; flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-end; padding: 0 8px; gap: 2px;
+    overflow-x: auto; user-select: none;
+  }
+  .tabbar::-webkit-scrollbar { height: 0; }
+  .tab {
+    height: 32px; max-width: 200px; min-width: 84px;
+    padding: 0 8px 0 12px; gap: 6px;
+    display: inline-flex; align-items: center;
+    font-size: 12.5px; color: var(--text-secondary);
+    border-radius: 7px 7px 0 0; cursor: pointer;
+    border: 1px solid transparent; border-bottom: none;
+    flex-shrink: 0;
+  }
+  .tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .tab.active {
+    background: var(--bg-editor); color: var(--text-primary); font-weight: 500;
+    border-color: var(--border); margin-bottom: -1px; padding-bottom: 1px;
+  }
+  .tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .tab-close {
+    width: 18px; height: 18px; border-radius: 4px; color: var(--text-muted);
+    font-size: 14px; line-height: 1;
+  }
+  .tab-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .tab-add { width: 28px; height: 28px; margin-bottom: 2px; color: var(--text-muted); flex-shrink: 0; }
+  .tab-add:hover { color: var(--text-primary); }
+
+  /* Toolbar */
+  .toolbar {
+    height: 38px; flex-shrink: 0;
+    padding: 0 12px; border-bottom: 1px solid var(--border-subtle);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--bg-editor);
+  }
+  .breadcrumb {
+    font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 5px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0;
+  }
+  .breadcrumb .bc-name { color: var(--text-primary); font-weight: 500; }
+  .toolbar-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .segmented {
+    display: inline-flex; padding: 2px; background: var(--bg-sidebar);
+    border: 1px solid var(--border); border-radius: 6px; gap: 1px;
+  }
+  .seg-btn {
+    height: 22px; padding: 0 9px; font-size: 11.5px; font-weight: 500;
+    color: var(--text-secondary); border-radius: 4px;
+  }
+  .seg-btn.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.18); }
+
+  /* Formatting Bar */
+  .fmtbar {
+    height: 32px; flex-shrink: 0; padding: 0 12px;
+    display: flex; align-items: center; gap: 2px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-editor); overflow-x: auto;
+  }
+  .fmtbar.hidden { display: none; }
+  .fmt-btn {
+    height: 24px; min-width: 26px; padding: 0 6px;
+    font-size: 12px; color: var(--text-secondary); font-weight: 500;
+  }
+  .fmt-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .fmt-sep { width: 1px; height: 16px; background: var(--border); margin: 0 5px; flex-shrink: 0; }
+
+  /* Content Area */
+  .workspace-row { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+  .panes { flex: 1; display: flex; min-width: 0; overflow: hidden; position: relative; }
+
+  .editor-pane {
+    flex: 1; display: flex; min-width: 0; overflow: hidden;
+    background: var(--bg-editor); position: relative;
+  }
+  .editor-pane.hidden { display: none; }
+  .editor-wrap {
+    flex: 1; display: flex; min-width: 0; height: 100%; overflow: hidden;
+    position: relative;
+  }
+  .line-numbers {
+    width: 44px; flex-shrink: 0; padding: 24px 8px 24px 0;
+    text-align: right; font-family: var(--font-mono);
+    font-size: var(--editor-size); line-height: 1.65;
+    color: var(--text-muted); user-select: none; overflow: hidden;
+    border-right: 1px solid var(--border-subtle);
+    background: var(--bg-editor);
+  }
+  .line-numbers.hidden { display: none; }
+  .editor-textarea {
+    flex: 1; width: 100%; height: 100%; border: none; outline: none; resize: none;
+    background: transparent; color: var(--text-primary);
+    font-family: var(--font-mono); font-size: var(--editor-size);
+    line-height: 1.65; padding: 24px 32px 48vh; tab-size: 2;
+    overflow-y: auto;
+  }
+  .pane-divider {
+    width: 1px; background: var(--border); flex-shrink: 0;
+  }
+  .pane-divider.hidden { display: none; }
+
+  .preview-pane {
+    flex: 1; min-width: 0; overflow-y: auto;
+    background: var(--bg-preview); padding: 28px 40px 40vh;
+  }
+  .preview-pane.hidden { display: none; }
+  .md-body {
+    max-width: 780px; margin: 0 auto;
+    font-family: var(--font-reading);
+    font-size: calc(var(--editor-size) + 0.5px);
+    line-height: 1.72; color: var(--text-primary);
+    word-wrap: break-word;
+  }
+
+  /* Markdown styling */
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body h5, .md-body h6 {
+    margin: 1.4em 0 0.5em; font-weight: 700; line-height: 1.3; letter-spacing: -0.015em;
+  }
+  .md-body h1 { font-size: 2em; margin-top: 0.2em; padding-bottom: 0.28em; border-bottom: 1px solid var(--border); }
+  .md-body h2 { font-size: 1.48em; padding-bottom: 0.18em; border-bottom: 1px solid var(--border-subtle); }
+  .md-body h3 { font-size: 1.22em; }
+  .md-body h4 { font-size: 1.05em; }
+  .md-body h5, .md-body h6 { font-size: 0.95em; color: var(--text-secondary); }
+  .md-body p { margin: 0.65em 0; }
+  .md-body a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  .md-body a:hover { border-bottom-color: var(--accent); }
+  .md-body a.wikilink {
+    color: var(--accent); font-weight: 500;
+    background: var(--accent-soft); padding: 1px 5px; border-radius: 4px;
+    border-bottom: none;
+  }
+  .md-body a.wikilink:hover { background: var(--bg-active); text-decoration: underline; }
+  .md-body a.wikilink.unresolved {
+    color: var(--text-muted); background: transparent;
+    border-bottom: 1px dashed var(--text-muted);
+  }
+  .md-body .md-tag {
+    display: inline-block; font-size: 0.84em; font-weight: 500;
+    color: var(--accent); background: var(--accent-soft);
+    padding: 0 7px; border-radius: 99px; cursor: pointer;
+    line-height: 1.6;
+  }
+  .md-body .md-tag:hover { background: var(--bg-active); }
+  .md-body mark { background: var(--mark-bg); color: var(--text-primary); padding: 1px 3px; border-radius: 3px; }
+  .md-body code {
+    font-family: var(--font-mono); font-size: 0.88em;
+    background: var(--code-bg); border: 1px solid var(--border-subtle);
+    padding: 1px 5px; border-radius: 4px;
+  }
+  .code-block {
+    position: relative; margin: 1em 0;
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .code-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 10px; font-size: 11px; color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle); font-family: var(--font-mono);
+  }
+  .copy-btn { font-size: 11px; padding: 2px 7px; color: var(--text-secondary); }
+  .copy-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; }
+  .code-block pre code { border: none; background: transparent; padding: 0; font-size: 0.86em; line-height: 1.55; }
+  .md-body blockquote {
+    margin: 0.9em 0; padding: 6px 16px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft); color: var(--text-secondary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .callout {
+    margin: 1em 0; padding: 11px 14px; border-radius: var(--radius);
+    border-left: 3.5px solid var(--info);
+    background: rgba(105, 180, 232, 0.08);
+  }
+  .callout-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--info); }
+  .callout.tip, .callout.success { border-left-color: var(--success); background: rgba(110, 196, 150, 0.08); }
+  .callout.tip .callout-title, .callout.success .callout-title { color: var(--success); }
+  .callout.warning, .callout.caution, .callout.important { border-left-color: var(--warning); background: rgba(229, 181, 103, 0.09); }
+  .callout.warning .callout-title, .callout.caution .callout-title, .callout.important .callout-title { color: var(--warning); }
+  .callout.danger, .callout.bug, .callout.error { border-left-color: var(--danger); background: rgba(240, 110, 110, 0.09); }
+  .callout.danger .callout-title, .callout.bug .callout-title, .callout.error .callout-title { color: var(--danger); }
+  .callout.note, .callout.abstract, .callout.summary, .callout.quote { border-left-color: var(--accent); background: var(--accent-soft); }
+  .callout.note .callout-title, .callout.abstract .callout-title, .callout.summary .callout-title, .callout.quote .callout-title { color: var(--accent); }
+  .callout p:last-child { margin-bottom: 0; }
+
+  .md-body ul, .md-body ol { padding-left: 1.5em; margin: 0.55em 0; }
+  .md-body li { margin: 0.25em 0; }
+  .md-body li.task-item { list-style: none; margin-left: -1.35em; display: flex; align-items: flex-start; gap: 8px; }
+  .md-body li.task-item input[type="checkbox"] {
+    margin-top: 0.42em; accent-color: var(--accent); cursor: pointer; width: 15px; height: 15px; flex-shrink: 0;
+  }
+  .md-body li.task-item.done > span { text-decoration: line-through; color: var(--text-muted); }
+  .md-body hr { border: none; border-top: 1px solid var(--border); margin: 1.6em 0; }
+  .md-body img { max-width: 100%; border-radius: var(--radius); margin: 0.6em 0; border: 1px solid var(--border-subtle); }
+  .md-body table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 0.92em; }
+  .md-body th, .md-body td { border: 1px solid var(--border); padding: 7px 11px; text-align: left; }
+  .md-body th { background: var(--bg-sidebar); font-weight: 600; }
+  .md-body tr:nth-child(even) td { background: rgba(128,128,140,0.04); }
+
+  .frontmatter-card {
+    background: var(--bg-sidebar); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px; margin-bottom: 18px;
+    font-size: 12.5px;
+  }
+  .frontmatter-row { display: flex; gap: 10px; padding: 2px 0; }
+  .frontmatter-key { width: 92px; flex-shrink: 0; color: var(--text-muted); font-weight: 500; }
+  .frontmatter-val { color: var(--text-secondary); word-break: break-word; }
+
+  /* Right Panel (Outline + Backlinks) */
+  .right-panel {
+    width: 248px; flex-shrink: 0; background: var(--bg-sidebar);
+    border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .right-panel.hidden { display: none; }
+  .rp-tabs {
+    height: 36px; display: flex; border-bottom: 1px solid var(--border-subtle); padding: 0 6px; gap: 4px;
+    align-items: center; flex-shrink: 0;
+  }
+  .rp-tab {
+    font-size: 12px; font-weight: 500; color: var(--text-muted);
+    padding: 4px 9px; border-radius: var(--radius-sm);
+  }
+  .rp-tab.active { color: var(--text-primary); background: var(--bg-hover); }
+  .rp-body { flex: 1; overflow-y: auto; padding: 8px; }
+  .outline-item {
+    display: block; width: 100%; text-align: left; justify-content: flex-start;
+    padding: 4px 8px; font-size: 12.5px; color: var(--text-secondary);
+    border-radius: var(--radius-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .outline-item:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .backlink-card {
+    padding: 8px 9px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle); margin-bottom: 6px;
+    background: var(--bg-editor); cursor: pointer;
+  }
+  .backlink-card:hover { border-color: var(--accent); }
+  .backlink-title { font-size: 12.5px; font-weight: 600; color: var(--accent); margin-bottom: 2px; }
+  .backlink-snippet { font-size: 11.5px; color: var(--text-secondary); line-height: 1.4; }
+
+  /* Graph View */
+  .graph-overlay {
+    flex: 1; position: relative; background: var(--bg-editor); overflow: hidden;
+  }
+  .graph-overlay.hidden { display: none; }
+  #graphCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #graphCanvas:active { cursor: grabbing; }
+  .graph-hud {
+    position: absolute; top: 14px; left: 16px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-sidebar); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 99px; font-size: 12px; color: var(--text-secondary);
+    box-shadow: var(--shadow-lg);
+  }
+  .graph-hud button { padding: 3px 8px; font-size: 11.5px; color: var(--text-primary); }
+
+  /* Welcome / Empty View */
+  .welcome {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; background: var(--bg-editor);
+  }
+  .welcome.hidden { display: none; }
+  .welcome-logo {
+    width: 48px; height: 48px; border-radius: 11px;
+    background: var(--bg-active);
+    border: 1px solid var(--border);
+    color: var(--accent); font-size: 22px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 14px;
+  }
+  .welcome h1 { font-size: 22px; margin: 0 0 6px; font-weight: 600; }
+  .welcome p { margin: 0 0 22px; color: var(--text-secondary); font-size: 14px; max-width: 380px; }
+  .welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn-primary {
+    background: var(--accent); color: #fff; font-weight: 500;
+    padding: 8px 16px; border-radius: var(--radius-sm); font-size: 13px;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--bg-sidebar); color: var(--text-primary);
+    border: 1px solid var(--border); font-weight: 500;
+    padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px;
+  }
+  .btn-secondary:hover { background: var(--bg-hover); }
+  .shortcuts {
+    margin-top: 26px; display: grid; grid-template-columns: repeat(2, auto);
+    gap: 6px 24px; font-size: 12px; color: var(--text-muted); text-align: left;
+  }
+  kbd {
+    font-family: var(--font-mono); font-size: 11px;
+    background: var(--bg-sidebar); border: 1px solid var(--border);
+    padding: 1px 5px; border-radius: 4px; color: var(--text-secondary);
+  }
+
+  /* Status Bar */
+  .statusbar {
+    height: 24px; flex-shrink: 0; padding: 0 12px;
+    background: var(--bg-rail); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; color: var(--text-muted); user-select: none;
+  }
+  .status-left, .status-right { display: flex; align-items: center; gap: 14px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); display: inline-block; margin-right: 5px; }
+  .status-dot.saving { background: var(--warning); }
+  .status-dot.error { background: var(--danger); }
+
+  /* Context menu */
+  .ctx-menu {
+    position: fixed; z-index: 200; min-width: 170px;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow-lg);
+  }
+  .ctx-item {
+    width: 100%; justify-content: flex-start; gap: 8px;
+    padding: 6px 10px; font-size: 12.5px; color: var(--text-primary);
+    border-radius: var(--radius-sm);
+  }
+  .ctx-item:hover { background: var(--bg-hover); }
+  .ctx-item.danger { color: var(--danger); }
+  .ctx-sep { height: 1px; background: var(--border-subtle); margin: 4px 0; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 150;
+    background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px);
+    display: flex; align-items: flex-start; justify-content: center; padding-top: 11vh;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    width: 520px; max-width: calc(100vw - 32px);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: var(--shadow-lg); overflow: hidden;
+  }
+  .modal-header {
+    padding: 13px 16px; border-bottom: 1px solid var(--border-subtle);
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 600; font-size: 14px;
+  }
+  .modal-body { padding: 14px 16px; font-size: 13px; display: flex; flex-direction: column; gap: 12px; }
+  .modal-footer {
+    padding: 10px 16px; border-top: 1px solid var(--border-subtle);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  .field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; font-weight: 500; }
+  .field input[type="text"], .field select {
+    width: 100%; height: 34px; padding: 0 10px;
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); outline: none; font-size: 13px;
+  }
+  .field input[type="text"]:focus { border-color: var(--accent); }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .check-row input { accent-color: var(--accent); }
+
+  /* Quick switcher */
+  .switcher-input {
+    width: 100%; padding: 13px 16px; font-size: 14px;
+    border: none; border-bottom: 1px solid var(--border-subtle);
+    background: transparent; outline: none;
+  }
+  .switcher-list { max-height: 340px; overflow-y: auto; padding: 6px; }
+  .switcher-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 11px; border-radius: var(--radius-sm);
+    font-size: 13px; cursor: pointer;
+  }
+  .switcher-item:hover, .switcher-item.active { background: var(--bg-active); }
+  .switcher-item small { color: var(--text-muted); font-size: 11px; }
+
+  /* Wikilink autocomplete popup */
+  .ac-popup {
+    position: fixed; z-index: 180; width: 260px; max-height: 220px; overflow-y: auto;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow-lg);
+  }
+  .ac-popup.hidden { display: none; }
+  .ac-item {
+    padding: 6px 9px; border-radius: var(--radius-sm);
+    font-size: 12.5px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px;
+  }
+  .ac-item:hover, .ac-item.active { background: var(--bg-active); }
+  .ac-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ac-item small { color: var(--text-muted); flex-shrink: 0; font-size: 10.5px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 34px; right: 18px; z-index: 250;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: var(--radius); font-size: 12.5px;
+    box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(8px);
+    transition: opacity 0.16s, transform 0.16s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Left Activity Rail -->
+  <nav class="rail" aria-label="Primary">
+    <div class="rail-brand" title="Inkwell Notes">I</div>
+    <button class="rail-btn active" data-panel="files" title="Files (Explorer)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="search" title="Search Vault (Ctrl+Shift+F)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="tags" title="Tags">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="starred" title="Starred & Recent">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    </button>
+    <button class="rail-btn" id="btnDaily" title="Today's Daily Note (Ctrl+D)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    </button>
+    <button class="rail-btn" id="btnGraph" title="Graph View (Ctrl+G)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="8.2" y1="7.2" x2="15.8" y2="7.2"/><line x1="7.2" y1="8.2" x2="10.8" y2="15.8"/><line x1="16.8" y1="8.2" x2="13.2" y2="15.8"/></svg>
+    </button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" id="btnTheme" title="Toggle Dark / Light Theme">
+      <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+    <button class="rail-btn" id="btnSettings" title="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </nav>
+
+  <!-- Left Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title" id="sidebarTitle">Notes</span>
+      <div class="sidebar-actions" id="fileActions">
+        <button class="icon-btn" id="btnNewNote" title="New Note (Ctrl+N)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        </button>
+        <button class="icon-btn" id="btnNewFolder" title="New Folder">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+        </button>
+        <button class="icon-btn" id="btnCollapseAll" title="Collapse All Folders">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="7 13 12 8 17 13"/><polyline points="7 18 12 13 17 18"/></svg>
+        </button>
+        <button class="icon-btn" id="btnRefresh" title="Refresh Vault">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="sidebar-search-wrap" id="searchWrap" style="display:none;">
+      <input class="sidebar-input" id="searchInput" type="text" placeholder="Search notes & text..." />
+    </div>
+    <div class="sidebar-body" id="sidebarBody"></div>
+  </aside>
+
+  <div class="resizer" id="sidebarResizer"></div>
+
+  <!-- Main Workspace -->
+  <main class="main">
+    <div class="tabbar" id="tabbar">
+      <button class="tab-add" id="btnTabAdd" title="New Note (Ctrl+N)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+
+    <div class="toolbar">
+      <div class="breadcrumb" id="breadcrumb">No note open</div>
+      <div class="toolbar-right">
+        <button class="icon-btn" id="btnStarNote" title="Star / Bookmark Note" style="display:none;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
+        <div class="segmented" id="modeSwitch" style="display:none;">
+          <button class="seg-btn" data-mode="edit" title="Edit only">Edit</button>
+          <button class="seg-btn active" data-mode="split" title="Split view">Split</button>
+          <button class="seg-btn" data-mode="preview" title="Preview only">Preview</button>
+        </div>
+        <button class="icon-btn" id="btnQuickOpen" title="Quick Switcher (Ctrl+P)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        <button class="icon-btn" id="btnExport" title="Export Markdown" style="display:none;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnRightPanel" title="Outline & Backlinks">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="fmtbar hidden" id="fmtbar">
+      <button class="fmt-btn" data-fmt="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+      <button class="fmt-btn" data-fmt="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+      <button class="fmt-btn" data-fmt="strike" title="Strikethrough"><s>S</s></button>
+      <button class="fmt-btn" data-fmt="mark" title="Highlight">H</button>
+      <button class="fmt-btn" data-fmt="code" title="Inline Code">&lt;/&gt;</button>
+      <div class="fmt-sep"></div>
+      <button class="fmt-btn" data-fmt="h1" title="Heading 1">H1</button>
+      <button class="fmt-btn" data-fmt="h2" title="Heading 2">H2</button>
+      <button class="fmt-btn" data-fmt="h3" title="Heading 3">H3</button>
+      <div class="fmt-sep"></div>
+      <button class="fmt-btn" data-fmt="ul" title="Bullet list">• List</button>
+      <button class="fmt-btn" data-fmt="ol" title="Numbered list">1. List</button>
+      <button class="fmt-btn" data-fmt="task" title="Task checkbox">☑ Task</button>
+      <button class="fmt-btn" data-fmt="quote" title="Quote">“ Quote</button>
+      <button class="fmt-btn" data-fmt="callout" title="Callout">[!]</button>
+      <div class="fmt-sep"></div>
+      <button class="fmt-btn" data-fmt="wikilink" title="Wikilink">[[Link]]</button>
+      <button class="fmt-btn" data-fmt="table" title="Insert Table">Table</button>
+      <button class="fmt-btn" data-fmt="codeblock" title="Code Block">```</button>
+      <button class="fmt-btn" data-fmt="hr" title="Horizontal Rule">—</button>
+    </div>
+
+    <div class="workspace-row">
+      <div class="panes" id="panes">
+        <div class="welcome" id="welcomeView">
+          <div class="welcome-logo">I</div>
+          <h1>Inkwell Notes</h1>
+          <p>Plain Markdown notes with wikilinks, tags, backlinks, and a graph view.</p>
+          <div class="welcome-actions">
+            <button class="btn-primary" id="welcomeNew">+ New Note</button>
+            <button class="btn-secondary" id="welcomeDaily">Today's Note</button>
+            <button class="btn-secondary" id="welcomeQuick">Quick Switcher</button>
+          </div>
+          <div class="shortcuts">
+            <div><kbd>Ctrl+P</kbd> Quick switcher</div>
+            <div><kbd>Ctrl+N</kbd> New note</div>
+            <div><kbd>Ctrl+D</kbd> Daily note</div>
+            <div><kbd>Ctrl+G</kbd> Graph view</div>
+            <div><kbd>Ctrl+S</kbd> Save note</div>
+            <div><kbd>Ctrl+E</kbd> Cycle view mode</div>
+          </div>
+        </div>
+
+        <div class="editor-pane hidden" id="editorPane">
+          <div class="editor-wrap">
+            <div class="line-numbers hidden" id="lineNumbers"></div>
+            <textarea class="editor-textarea" id="editor" spellcheck="true" placeholder="Write Markdown... use [[ to link notes."></textarea>
+          </div>
+        </div>
+        <div class="pane-divider hidden" id="paneDivider"></div>
+        <div class="preview-pane hidden" id="previewPane">
+          <div class="md-body" id="preview"></div>
+        </div>
+
+        <div class="graph-overlay hidden" id="graphView">
+          <canvas id="graphCanvas"></canvas>
+          <div class="graph-hud">
+            <span id="graphStats">0 notes</span>
+            <button id="graphReset">Reset View</button>
+            <button id="graphClose">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="right-panel hidden" id="rightPanel">
+        <div class="rp-tabs">
+          <button class="rp-tab active" data-rptab="outline">Outline</button>
+          <button class="rp-tab" data-rptab="backlinks">Backlinks <span id="blCount"></span></button>
+        </div>
+        <div class="rp-body" id="rpBody"></div>
+      </aside>
+    </div>
+
+    <footer class="statusbar">
+      <div class="status-left">
+        <span id="saveStatus"><span class="status-dot"></span>Ready</span>
+        <span id="vaultLabel"></span>
+      </div>
+      <div class="status-right">
+        <span id="wordCount">0 words</span>
+        <span id="charCount">0 chars</span>
+        <span id="cursorPos">Ln 1, Col 1</span>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<!-- Quick Switcher Modal -->
+<div class="modal-backdrop hidden" id="switcherModal">
+  <div class="modal">
+    <input class="switcher-input" id="switcherInput" type="text" placeholder="Jump to note or run command..." autocomplete="off" />
+    <div class="switcher-list" id="switcherList"></div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Settings</span>
+      <button class="icon-btn" id="settingsClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Vault Folder Path</label>
+        <input type="text" id="setVault" placeholder="~/Notes" />
+      </div>
+      <div class="field">
+        <label>Editor Font Size (<span id="setFontLabel">15</span>px)</label>
+        <input type="range" id="setFontSize" min="12" max="22" step="1" value="15" style="width:100%;" />
+      </div>
+      <div class="field">
+        <label>Default View Mode</label>
+        <select id="setEditorMode">
+          <option value="split">Split (Editor + Preview)</option>
+          <option value="edit">Edit only</option>
+          <option value="preview">Preview only</option>
+        </select>
+      </div>
+      <label class="check-row"><input type="checkbox" id="setLineNumbers" /> Show line numbers in editor</label>
+      <label class="check-row"><input type="checkbox" id="setSpellcheck" /> Enable spellcheck</label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" id="settingsCancel">Cancel</button>
+      <button class="btn-primary" id="settingsSave">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wikilink Autocomplete -->
+<div class="ac-popup hidden" id="acPopup"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+
+  const state = {
+    config: { vault: "", theme: "dark", fontSize: 15, editorMode: "split", starred: [], recent: [], showLineNumbers: false, spellcheck: true },
+    tree: [],
+    vaultName: "Notes",
+    meta: { notes: [], tags: {}, backlinks: {}, edges: [] },
+    activePanel: "files",
+    selectedTag: null,
+    expandedFolders: new Set(),
+    openTabs: [],       // [{ path, name, content, dirty }]
+    activeTab: null,    // path string
+    editorMode: "split",
+    rightPanelOpen: false,
+    rightTab: "outline",
+    graphOpen: false,
+    saveTimer: null,
+    syncingScroll: false,
+    acItems: [],
+    acIndex: 0,
+    acStart: -1,
+    swItems: [],
+    swIndex: 0,
+  };
+
+  // API helpers
+  async function apiGet(url) {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+  async function apiPost(url, payload) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  function toast(msg, ms = 2200) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), ms);
+  }
+
+  function setSaveStatus(mode, text) {
+    const el = $("#saveStatus");
+    const cls = mode === "saving" ? "saving" : mode === "error" ? "error" : "";
+    el.innerHTML = `<span class="status-dot ${cls}"></span>${esc(text)}`;
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function slugify(s) {
+    return s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff\s-]/g, "").trim().replace(/\s+/g, "-") || "section";
+  }
+
+  function getTab(path) { return state.openTabs.find((t) => t.path === path) || null; }
+
+  // Markdown renderer
+  function parseFrontmatter(raw) {
+    const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+    if (!m) return { fm: null, body: raw };
+    const entries = [];
+    let curKey = null;
+    for (const line of m[1].split(/\r?\n/)) {
+      const kv = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+      if (kv) {
+        curKey = kv[1];
+        entries.push([curKey, kv[2].trim()]);
+      } else if (curKey && /^\s*-\s+/.test(line)) {
+        const last = entries[entries.length - 1];
+        const v = line.replace(/^\s*-\s+/, "").trim();
+        last[1] = last[1] ? `${last[1]}, ${v}` : v;
+      }
+    }
+    return { fm: entries, body: raw.slice(m[0].length) };
+  }
+
+  function resolveWikilinkClient(target) {
+    const key = target.trim().replace(/\\/g, "/").toLowerCase();
+    for (const n of state.meta.notes) {
+      if (n.path.toLowerCase() === key || n.path.toLowerCase() === `${key}.md`) return n.path;
+    }
+    const base = key.split("/").pop();
+    for (const n of state.meta.notes) {
+      const fn = n.path.split("/").pop().toLowerCase();
+      if (fn === base || fn === `${base}.md` || n.name.toLowerCase() === base) return n.path;
+    }
+    return null;
+  }
+
+  function renderInline(text) {
+    // Store code spans first
+    const codes = [];
+    text = text.replace(/`([^`\n]+)`/g, (_, c) => {
+      codes.push(`<code>${esc(c)}</code>`);
+      return `\x00C${codes.length - 1}\x00`;
+    });
+
+    text = esc(text);
+
+    // Embedded assets ![[file.png]]
+    text = text.replace(/!\[\[([^\]]+)\]\]/g, (_, raw) => {
+      const target = raw.split("|")[0].trim();
+      const src = `/api/asset?path=${encodeURIComponent(target)}`;
+      return `<img src="${src}" alt="${esc(target)}" loading="lazy" />`;
+    });
+
+    // Images ![alt](url)
+    text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      const safe = /^(https?:|data:|\/)/i.test(url) ? url : `/api/asset?path=${encodeURIComponent(url)}`;
+      return `<img src="${safe}" alt="${alt}" loading="lazy" />`;
+    });
+
+    // Wikilinks [[Target#Heading|Alias]]
+    text = text.replace(/\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|([^\]]*))?\]\]/g, (_, t, h, a) => {
+      const target = t.trim();
+      const heading = h ? h.trim() : "";
+      const label = (a ? a.trim() : "") || (heading ? `${target} › ${heading}` : target);
+      const resolved = resolveWikilinkClient(target);
+      const cls = resolved ? "wikilink" : "wikilink unresolved";
+      return `<a href="#" class="${cls}" data-wikilink="${esc(target)}" data-heading="${esc(heading)}">${label}</a>`;
+    });
+
+    // Links [text](url)
+    text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+      const safe = /^(https?:|mailto:|#)/i.test(url.trim()) ? url.trim() : "#";
+      return `<a href="${safe}" target="_blank" rel="noopener">${label}</a>`;
+    });
+
+    // Bold + italic, bold, italic, strike, highlight
+    text = text.replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>");
+    text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    text = text.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+    text = text.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    text = text.replace(/(?<!\w)_([^_\n]+)_(?!\w)/g, "<em>$1</em>");
+    text = text.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+    text = text.replace(/==([^=]+)==/g, "<mark>$1</mark>");
+
+    // Inline #tags (not hex colors, preceded by start or whitespace)
+    text = text.replace(/(^|\s)#([A-Za-z][A-Za-z0-9_\-/]*)/g, (_, pre, tag) => {
+      return `${pre}<span class="md-tag" data-tag="${tag}">#${tag}</span>`;
+    });
+
+    // Restore code spans
+    text = text.replace(/\x00C(\d+)\x00/g, (_, i) => codes[+i]);
+    return text;
+  }
+
+  function renderMarkdown(raw) {
+    const { fm, body } = parseFrontmatter(raw);
+    const lines = body.replace(/\r\n/g, "\n").split("\n");
+    let html = "";
+    const outline = [];
+
+    if (fm && fm.length) {
+      html += `<div class="frontmatter-card">`;
+      for (const [k, v] of fm) {
+        html += `<div class="frontmatter-row"><span class="frontmatter-key">${esc(k)}</span><span class="frontmatter-val">${renderInline(v)}</span></div>`;
+      }
+      html += `</div>`;
+    }
+
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+
+      // Fenced code block
+      const fence = line.match(/^(`{3,}|~{3,})\s*(\S*)/);
+      if (fence) {
+        const marker = fence[1];
+        const lang = fence[2] || "text";
+        const buf = [];
+        i++;
+        while (i < lines.length && !lines[i].startsWith(marker)) {
+          buf.push(lines[i]);
+          i++;
+        }
+        i++;
+        const codeText = buf.join("\n");
+        html += `<div class="code-block"><div class="code-header"><span>${esc(lang)}</span><button class="copy-btn" data-copy="1">Copy</button></div><pre><code>${esc(codeText)}</code></pre></div>`;
+        continue;
+      }
+
+      // Blank line
+      if (!line.trim()) { i++; continue; }
+
+      // Heading
+      const hm = line.match(/^(#{1,6})\s+(.+)$/);
+      if (hm) {
+        const lvl = hm[1].length;
+        const txt = hm[2].trim();
+        const id = slugify(txt);
+        outline.push({ level: lvl, text: txt, id });
+        html += `<h${lvl} id="hd-${esc(id)}">${renderInline(txt)}</h${lvl}>`;
+        i++; continue;
+      }
+
+      // Horizontal rule
+      if (/^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim())) {
+        html += `<hr />`;
+        i++; continue;
+      }
+
+      // Callout / Blockquote
+      if (line.startsWith(">")) {
+        const qLines = [];
+        while (i < lines.length && lines[i].startsWith(">")) {
+          qLines.push(lines[i].replace(/^>\s?/, ""));
+          i++;
+        }
+        const calloutMatch = qLines[0] && qLines[0].match(/^\[!([A-Za-z]+)\][+-]?\s*(.*)$/);
+        if (calloutMatch) {
+          const type = calloutMatch[1].toLowerCase();
+          const hasBody = qLines.slice(1).some((l) => l.trim().length > 0);
+          let titleHtml = esc(type);
+          let bodyMd = qLines.slice(1).join("\n").trim();
+          if (calloutMatch[2]) {
+            if (hasBody) {
+              titleHtml = renderInline(calloutMatch[2]);
+            } else {
+              bodyMd = calloutMatch[2];
+            }
+          }
+          html += `<div class="callout ${esc(type)}"><div class="callout-title">${titleHtml}</div>${bodyMd ? renderMarkdown(bodyMd).html : ""}</div>`;
+        } else {
+          html += `<blockquote>${qLines.map((l) => l.trim() ? `<p>${renderInline(l)}</p>` : "").join("")}</blockquote>`;
+        }
+        continue;
+      }
+
+      // GFM Table
+      if (line.includes("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+        const parseRow = (r) => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+        const headers = parseRow(line);
+        const aligns = parseRow(lines[i + 1]).map((s) => (s.startsWith(":") && s.endsWith(":") ? "center" : s.endsWith(":") ? "right" : "left"));
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+          rows.push(parseRow(lines[i]));
+          i++;
+        }
+        html += `<table><thead><tr>${headers.map((h, ci) => `<th style="text-align:${aligns[ci] || "left"}">${renderInline(h)}</th>`).join("")}</tr></thead><tbody>`;
+        for (const row of rows) {
+          html += `<tr>${headers.map((_, ci) => `<td style="text-align:${aligns[ci] || "left"}">${renderInline(row[ci] || "")}</td>`).join("")}</tr>`;
+        }
+        html += `</tbody></table>`;
+        continue;
+      }
+
+      // Lists (ul, ol, task)
+      if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+        const isOrdered = /^\s*\d+\.\s+/.test(line);
+        const tag = isOrdered ? "ol" : "ul";
+        const items = [];
+        while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+          const rawLine = lines[i];
+          const taskM = rawLine.match(/^\s*[-*+]\s+\[([ xX])\]\s*(.*)$/);
+          if (taskM) {
+            const checked = taskM[1].toLowerCase() === "x";
+            items.push(`<li class="task-item ${checked ? "done" : ""}"><input type="checkbox" ${checked ? "checked" : ""} data-task-text="${esc(taskM[2])}" /><span>${renderInline(taskM[2])}</span></li>`);
+          } else {
+            const content = rawLine.replace(/^\s*([-*+]|\d+\.)\s+/, "");
+            items.push(`<li>${renderInline(content)}</li>`);
+          }
+          i++;
+        }
+        html += `<${tag}>${items.join("")}</${tag}>`;
+        continue;
+      }
+
+      // Paragraph
+      const pLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !/^(#{1,6}\s|```|~~~|>|\s*([-*+]|\d+\.)\s+|(\*{3,}|-{3,}|_{3,})\s*$)/.test(lines[i])
+      ) {
+        if (lines[i].includes("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?/.test(lines[i + 1])) break;
+        pLines.push(lines[i]);
+        i++;
+      }
+      html += `<p>${pLines.map(renderInline).join("<br />")}</p>`;
+    }
+
+    return { html, outline };
+  }
+
+  // Data loading
+  async function loadInitial() {
+    try {
+      state.config = await apiGet("/api/config");
+      applyConfig();
+      await refreshVault();
+      // Open most recent valid note or welcome
+      const firstRecent = (state.config.recent || []).find((p) =>
+        state.meta.notes.some((n) => n.path === p)
+      );
+      if (firstRecent) {
+        await openNote(firstRecent);
+      } else if (state.meta.notes.length) {
+        await openNote(state.meta.notes[0].path);
+      } else {
+        updateWorkspaceVisibility();
+      }
+    } catch (err) {
+      setSaveStatus("error", "Server error");
+      toast(`Failed to connect: ${err.message}`, 4000);
+    }
+  }
+
+  function applyConfig() {
+    document.documentElement.setAttribute("data-theme", state.config.theme || "dark");
+    document.documentElement.style.setProperty("--editor-size", `${state.config.fontSize || 15}px`);
+    state.editorMode = state.config.editorMode || "split";
+    $("#editor").spellcheck = state.config.spellcheck !== false;
+    $("#lineNumbers").classList.toggle("hidden", !state.config.showLineNumbers);
+    $("#vaultLabel").textContent = state.config.vault || "";
+  }
+
+  async function refreshVault() {
+    const [treeData, metaData] = await Promise.all([apiGet("/api/tree"), apiGet("/api/meta")]);
+    state.tree = treeData.tree || [];
+    state.vaultName = treeData.name || "Notes";
+    state.meta = metaData;
+    renderSidebar();
+    if (state.rightPanelOpen) renderRightPanel();
+    if (state.graphOpen) buildGraphData();
+  }
+
+  // Sidebar rendering
+  function renderSidebar() {
+    const titleMap = { files: state.vaultName, search: "Search", tags: "Tags", starred: "Starred & Recent" };
+    $("#sidebarTitle").textContent = titleMap[state.activePanel] || state.vaultName;
+    $("#fileActions").style.display = state.activePanel === "files" ? "flex" : "none";
+    $("#searchWrap").style.display = state.activePanel === "search" ? "block" : "none";
+
+    const body = $("#sidebarBody");
+    if (state.activePanel === "files") {
+      body.innerHTML = renderTreeNodes(state.tree);
+      if (!state.tree.length) {
+        body.innerHTML = `<div class="tree-empty">Your vault is empty.<br/>Click <b>+</b> above to create your first note.</div>`;
+      }
+      bindTreeEvents(body);
+    } else if (state.activePanel === "search") {
+      if (!$("#searchInput").value.trim()) {
+        body.innerHTML = `<div class="tree-empty">Type to search filenames and text across all notes.</div>`;
+      }
+    } else if (state.activePanel === "tags") {
+      renderTagsPanel(body);
+    } else if (state.activePanel === "starred") {
+      renderStarredPanel(body);
+    }
+  }
+
+  function renderTreeNodes(nodes) {
+    let out = "";
+    for (const n of nodes) {
+      if (n.type === "folder") {
+        const open = state.expandedFolders.has(n.path);
+        out += `<div class="tree-item folder ${open ? "open" : ""}" data-path="${esc(n.path)}" data-type="folder">
+          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--text-muted);flex-shrink:0"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span class="item-label">${esc(n.name)}</span>
+        </div>`;
+        if (open) {
+          out += `<div class="tree-children">${renderTreeNodes(n.children || [])}</div>`;
+        }
+      } else {
+        const active = state.activeTab === n.path;
+        const starred = (state.config.starred || []).includes(n.path);
+        const label = n.ext === ".md" ? n.name.replace(/\.md$/i, "") : n.name;
+        const badge = n.ext && n.ext !== ".md" ? `<span class="item-ext">${esc(n.ext.slice(1))}</span>` : "";
+        out += `<div class="tree-item file ${active ? "active" : ""}" data-path="${esc(n.path)}" data-type="file" title="${esc(n.path)}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="color:var(--text-muted);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="item-label">${esc(label)}</span>
+          ${starred ? `<span class="item-star">★</span>` : ""}${badge}
+        </div>`;
+      }
+    }
+    return out;
+  }
+
+  function bindTreeEvents(container) {
+    container.querySelectorAll(".tree-item").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        const path = el.dataset.path;
+        if (el.dataset.type === "folder") {
+          if (state.expandedFolders.has(path)) state.expandedFolders.delete(path);
+          else state.expandedFolders.add(path);
+          renderSidebar();
+        } else {
+          openNote(path);
+        }
+      });
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        showContextMenu(e.clientX, e.clientY, el.dataset.path, el.dataset.type);
+      });
+    });
+  }
+
+  function renderTagsPanel(body) {
+    const entries = Object.entries(state.meta.tags || {});
+    if (!entries.length) {
+      body.innerHTML = `<div class="tree-empty">No tags yet.<br/>Add <code>#tag</code> in any note or frontmatter.</div>`;
+      return;
+    }
+    let html = "";
+    for (const [tag, files] of entries) {
+      const act = state.selectedTag === tag;
+      html += `<div class="tag-row ${act ? "active" : ""}" data-tag="${esc(tag)}"><span>#${esc(tag)}</span><span class="tag-count">${files.length}</span></div>`;
+      if (act) {
+        html += `<div class="tree-children">`;
+        for (const f of files) {
+          const name = f.split("/").pop().replace(/\.md$/i, "");
+          html += `<div class="tree-item ${state.activeTab === f ? "active" : ""}" data-open="${esc(f)}"><span class="item-label">${esc(name)}</span></div>`;
+        }
+        html += `</div>`;
+      }
+    }
+    body.innerHTML = html;
+    body.querySelectorAll(".tag-row").forEach((r) =>
+      r.addEventListener("click", () => {
+        state.selectedTag = state.selectedTag === r.dataset.tag ? null : r.dataset.tag;
+        renderTagsPanel(body);
+      })
+    );
+    body.querySelectorAll("[data-open]").forEach((el) =>
+      el.addEventListener("click", () => openNote(el.dataset.open))
+    );
+  }
+
+  function renderStarredPanel(body) {
+    const starred = state.config.starred || [];
+    const recent = state.config.recent || [];
+    let html = `<div style="font-size:11px;font-weight:600;color:var(--text-muted);padding:4px 8px;text-transform:uppercase;letter-spacing:0.04em;">Starred</div>`;
+    if (!starred.length) html += `<div style="font-size:12px;color:var(--text-muted);padding:4px 10px 12px;">No starred notes</div>`;
+    for (const p of starred) {
+      const name = p.split("/").pop().replace(/\.md$/i, "");
+      html += `<div class="tree-item ${state.activeTab === p ? "active" : ""}" data-open="${esc(p)}"><span class="item-star">★</span><span class="item-label">${esc(name)}</span></div>`;
+    }
+    html += `<div style="font-size:11px;font-weight:600;color:var(--text-muted);padding:12px 8px 4px;text-transform:uppercase;letter-spacing:0.04em;">Recent</div>`;
+    for (const p of recent.slice(0, 12)) {
+      const name = p.split("/").pop().replace(/\.md$/i, "");
+      html += `<div class="tree-item ${state.activeTab === p ? "active" : ""}" data-open="${esc(p)}"><span class="item-label">${esc(name)}</span></div>`;
+    }
+    body.innerHTML = html;
+    body.querySelectorAll("[data-open]").forEach((el) =>
+      el.addEventListener("click", () => openNote(el.dataset.open))
+    );
+  }
+
+  let searchTimer = null;
+  async function runSearch(q) {
+    const body = $("#sidebarBody");
+    if (!q.trim()) {
+      body.innerHTML = `<div class="tree-empty">Type to search filenames and text across all notes.</div>`;
+      return;
+    }
+    const data = await apiGet(`/api/search?q=${encodeURIComponent(q)}`);
+    if (!data.results.length) {
+      body.innerHTML = `<div class="tree-empty">No matches for "${esc(q)}".</div>`;
+      return;
+    }
+    const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig");
+    body.innerHTML = data.results.map((r) => {
+      const snippets = (r.matches || []).slice(0, 2).map((m) =>
+        `<div class="search-snippet">L${m.line}: ${esc(m.text).replace(re, "<mark>$1</mark>")}</div>`
+      ).join("");
+      return `<div class="search-card" data-open="${esc(r.path)}">
+        <div class="search-card-title">${esc(r.name)}</div>
+        <div class="search-card-path">${esc(r.path)}</div>
+        ${snippets}
+      </div>`;
+    }).join("");
+    body.querySelectorAll("[data-open]").forEach((el) =>
+      el.addEventListener("click", () => openNote(el.dataset.open))
+    );
+  }
+
+  // Note opening, tabs, and saving
+  async function openNote(path, headingId = "") {
+    if (state.graphOpen) toggleGraph(false);
+    let tab = getTab(path);
+    if (!tab) {
+      try {
+        const data = await apiGet(`/api/note?path=${encodeURIComponent(path)}`);
+        tab = { path: data.path, name: data.name, content: data.content, dirty: false };
+        state.openTabs.push(tab);
+      } catch (err) {
+        toast(`Could not open note: ${err.message}`);
+        return;
+      }
+    }
+    state.activeTab = tab.path;
+    // Expand parent folders
+    const parts = tab.path.split("/");
+    let cur = "";
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur = cur ? `${cur}/${parts[i]}` : parts[i];
+      state.expandedFolders.add(cur);
+    }
+    // Track recent
+    const recent = [tab.path, ...(state.config.recent || []).filter((p) => p !== tab.path)].slice(0, 20);
+    state.config.recent = recent;
+    apiPost("/api/config", { recent }).catch(() => {});
+
+    $("#editor").value = tab.content;
+    renderTabs();
+    renderBreadcrumb(tab.path);
+    updateWorkspaceVisibility();
+    updatePreviewAndMeta();
+    updateLineNumbers();
+    updateStats();
+    renderSidebar();
+    setSaveStatus("ok", tab.dirty ? "Unsaved" : "Saved");
+
+    if (headingId) {
+      setTimeout(() => {
+        const target = $("#preview").querySelector(`#hd-${CSS.escape(slugify(headingId))}`);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  }
+
+  function closeTab(path) {
+    const idx = state.openTabs.findIndex((t) => t.path === path);
+    if (idx === -1) return;
+    if (state.openTabs[idx].dirty) saveNote(state.openTabs[idx]);
+    state.openTabs.splice(idx, 1);
+    if (state.activeTab === path) {
+      const next = state.openTabs[Math.max(0, idx - 1)];
+      if (next) openNote(next.path);
+      else {
+        state.activeTab = null;
+        renderTabs();
+        renderBreadcrumb("");
+        updateWorkspaceVisibility();
+        renderSidebar();
+      }
+    } else {
+      renderTabs();
+    }
+  }
+
+  function renderTabs() {
+    const bar = $("#tabbar");
+    const addBtn = $("#btnTabAdd");
+    bar.innerHTML = "";
+    for (const t of state.openTabs) {
+      const label = t.name.replace(/\.md$/i, "");
+      const div = document.createElement("div");
+      div.className = `tab ${t.path === state.activeTab ? "active" : ""}`;
+      div.innerHTML = `<span class="tab-title">${t.dirty ? "• " : ""}${esc(label)}</span><button class="tab-close" title="Close tab">×</button>`;
+      div.addEventListener("click", (e) => {
+        if (e.target.closest(".tab-close")) { closeTab(t.path); return; }
+        openNote(t.path);
+      });
+      bar.appendChild(div);
+    }
+    bar.appendChild(addBtn);
+  }
+
+  function renderBreadcrumb(path) {
+    const bc = $("#breadcrumb");
+    if (!path) { bc.innerHTML = "No note open"; return; }
+    const parts = path.split("/");
+    bc.innerHTML = parts.map((p, i) =>
+      i === parts.length - 1
+        ? `<span class="bc-name">${esc(p)}</span>`
+        : `<span>${esc(p)}</span><span style="opacity:.45">/</span>`
+    ).join(" ");
+  }
+
+  function updateWorkspaceVisibility() {
+    const hasNote = !!state.activeTab;
+    $("#welcomeView").classList.toggle("hidden", hasNote || state.graphOpen);
+    $("#graphView").classList.toggle("hidden", !state.graphOpen);
+    $("#modeSwitch").style.display = hasNote && !state.graphOpen ? "inline-flex" : "none";
+    $("#btnStarNote").style.display = hasNote && !state.graphOpen ? "inline-flex" : "none";
+    $("#btnExport").style.display = hasNote && !state.graphOpen ? "inline-flex" : "none";
+
+    const showEdit = hasNote && !state.graphOpen && (state.editorMode === "edit" || state.editorMode === "split");
+    const showPrev = hasNote && !state.graphOpen && (state.editorMode === "preview" || state.editorMode === "split");
+    $("#editorPane").classList.toggle("hidden", !showEdit);
+    $("#previewPane").classList.toggle("hidden", !showPrev);
+    $("#paneDivider").classList.toggle("hidden", !(showEdit && showPrev));
+    $("#fmtbar").classList.toggle("hidden", !showEdit);
+
+    $$("#modeSwitch .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.editorMode));
+    const starBtn = $("#btnStarNote");
+    const isStarred = hasNote && (state.config.starred || []).includes(state.activeTab);
+    starBtn.style.color = isStarred ? "var(--warning)" : "var(--text-secondary)";
+    starBtn.querySelector("svg").setAttribute("fill", isStarred ? "var(--warning)" : "none");
+  }
+
+  function updatePreviewAndMeta() {
+    const tab = getTab(state.activeTab);
+    if (!tab) return;
+    const { html, outline } = renderMarkdown(tab.content);
+    state._currentOutline = outline;
+    const preview = $("#preview");
+    preview.innerHTML = html;
+
+    // Bind copy buttons
+    preview.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.closest(".code-block").querySelector("code").textContent;
+        navigator.clipboard.writeText(code).then(() => toast("Copied code"));
+      });
+    });
+
+    // Bind wikilinks
+    preview.querySelectorAll("a.wikilink").forEach((a) => {
+      a.addEventListener("click", async (e) => {
+        e.preventDefault();
+        const target = a.dataset.wikilink;
+        const heading = a.dataset.heading || "";
+        const resolved = resolveWikilinkClient(target);
+        if (resolved) {
+          await openNote(resolved, heading);
+        } else {
+          const created = await apiPost("/api/create", { type: "note", path: target });
+          await refreshVault();
+          await openNote(created.path);
+          toast(`Created "${target}"`);
+        }
+      });
+    });
+
+    // Bind inline tags
+    preview.querySelectorAll(".md-tag").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.activePanel = "tags";
+        state.selectedTag = el.dataset.tag;
+        $$(".rail-btn[data-panel]").forEach((b) => b.classList.toggle("active", b.dataset.panel === "tags"));
+        $("#sidebar").classList.remove("hidden");
+        renderSidebar();
+      });
+    });
+
+    // Bind interactive task checkboxes
+    preview.querySelectorAll('input[type="checkbox"][data-task-text]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const txt = cb.dataset.taskText;
+        const lines = tab.content.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const m = lines[i].match(/^(\s*[-*+]\s+\[)([ xX])(\]\s*)(.*)$/);
+          if (m && m[4].trim() === txt.trim()) {
+            lines[i] = `${m[1]}${cb.checked ? "x" : " "}${m[3]}${m[4]}`;
+            break;
+          }
+        }
+        tab.content = lines.join("\n");
+        $("#editor").value = tab.content;
+        markDirtyAndSave(tab);
+        updatePreviewAndMeta();
+      });
+    });
+
+    const blCount = (state.meta.backlinks[tab.path] || []).length;
+    $("#blCount").textContent = blCount ? `(${blCount})` : "";
+    if (state.rightPanelOpen) renderRightPanel();
+  }
+
+  function updateLineNumbers() {
+    if (!state.config.showLineNumbers) return;
+    const lines = $("#editor").value.split("\n").length;
+    let out = "";
+    for (let i = 1; i <= lines; i++) out += `${i}\n`;
+    $("#lineNumbers").textContent = out;
+  }
+
+  function updateStats() {
+    const val = $("#editor").value;
+    const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+    $("#wordCount").textContent = `${words} ${words === 1 ? "word" : "words"}`;
+    $("#charCount").textContent = `${val.length} chars`;
+    const pos = $("#editor").selectionStart || 0;
+    const before = val.slice(0, pos).split("\n");
+    $("#cursorPos").textContent = `Ln ${before.length}, Col ${before[before.length - 1].length + 1}`;
+  }
+
+  function markDirtyAndSave(tab) {
+    tab.dirty = true;
+    setSaveStatus("saving", "Saving...");
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(() => saveNote(tab), 450);
+  }
+
+  async function saveNote(tab) {
+    if (!tab) return;
+    try {
+      await apiPost("/api/note", { path: tab.path, content: tab.content });
+      tab.dirty = false;
+      renderTabs();
+      setSaveStatus("ok", "Saved");
+      const metaData = await apiGet("/api/meta");
+      state.meta = metaData;
+      const blCount = (state.meta.backlinks[tab.path] || []).length;
+      $("#blCount").textContent = blCount ? `(${blCount})` : "";
+      if (state.rightPanelOpen && state.rightTab === "backlinks") renderRightPanel();
+    } catch (err) {
+      setSaveStatus("error", "Save failed");
+      toast(`Save error: ${err.message}`);
+    }
+  }
+
+  // Right panel (outline and backlinks)
+  function renderRightPanel() {
+    const body = $("#rpBody");
+    if (state.rightTab === "outline") {
+      const items = state._currentOutline || [];
+      if (!items.length) {
+        body.innerHTML = `<div class="tree-empty">Add headings (<code># H1</code>, <code>## H2</code>) to build an outline.</div>`;
+        return;
+      }
+      body.innerHTML = items.map((h) =>
+        `<button class="outline-item" data-hd="${esc(h.id)}" style="padding-left:${(h.level - 1) * 12 + 8}px">${esc(h.text)}</button>`
+      ).join("");
+      body.querySelectorAll("[data-hd]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const t = $("#preview").querySelector(`#hd-${CSS.escape(btn.dataset.hd)}`);
+          if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+        })
+      );
+    } else {
+      const list = state.activeTab ? (state.meta.backlinks[state.activeTab] || []) : [];
+      if (!list.length) {
+        body.innerHTML = `<div class="tree-empty">No other notes link here yet.<br/>Use <code>[[Note Name]]</code> to link.</div>`;
+        return;
+      }
+      body.innerHTML = list.map((b) =>
+        `<div class="backlink-card" data-open="${esc(b.source)}">
+          <div class="backlink-title">${esc(b.name)}</div>
+          <div class="backlink-snippet">${esc(b.snippet || b.source)}</div>
+        </div>`
+      ).join("");
+      body.querySelectorAll("[data-open]").forEach((el) =>
+        el.addEventListener("click", () => openNote(el.dataset.open))
+      );
+    }
+  }
+
+  // CRUD actions
+  async function createNote(parentDir = "") {
+    const name = prompt("New note name:", "Untitled");
+    if (!name || !name.trim()) return;
+    const rel = parentDir ? `${parentDir}/${name.trim()}` : name.trim();
+    const res = await apiPost("/api/create", { type: "note", path: rel });
+    await refreshVault();
+    await openNote(res.path);
+  }
+
+  async function createFolder(parentDir = "") {
+    const name = prompt("New folder name:", "New Folder");
+    if (!name || !name.trim()) return;
+    const rel = parentDir ? `${parentDir}/${name.trim()}` : name.trim();
+    const res = await apiPost("/api/create", { type: "folder", path: rel });
+    if (parentDir) state.expandedFolders.add(parentDir);
+    state.expandedFolders.add(res.path);
+    await refreshVault();
+  }
+
+  async function renameItem(oldPath) {
+    const oldName = oldPath.split("/").pop();
+    const nextName = prompt("Rename to:", oldName);
+    if (!nextName || !nextName.trim() || nextName.trim() === oldName) return;
+    const parent = oldPath.includes("/") ? oldPath.slice(0, oldPath.lastIndexOf("/")) : "";
+    const newPath = parent ? `${parent}/${nextName.trim()}` : nextName.trim();
+    try {
+      const res = await apiPost("/api/rename", { oldPath, newPath });
+      const tab = getTab(oldPath);
+      if (tab) {
+        tab.path = res.newPath;
+        tab.name = res.newPath.split("/").pop();
+        if (state.activeTab === oldPath) state.activeTab = res.newPath;
+      }
+      await refreshVault();
+      renderTabs();
+      renderBreadcrumb(state.activeTab || "");
+      toast("Renamed");
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function deleteItem(path) {
+    if (!confirm(`Move "${path}" to vault .trash?`)) return;
+    await apiPost("/api/delete", { path, permanent: false });
+    const idx = state.openTabs.findIndex((t) => t.path === path);
+    if (idx !== -1) state.openTabs.splice(idx, 1);
+    if (state.activeTab === path) state.activeTab = state.openTabs[0]?.path || null;
+    await refreshVault();
+    if (state.activeTab) await openNote(state.activeTab);
+    else { renderTabs(); renderBreadcrumb(""); updateWorkspaceVisibility(); }
+    toast("Moved to .trash");
+  }
+
+  async function toggleStar(path) {
+    const starred = new Set(state.config.starred || []);
+    if (starred.has(path)) starred.delete(path);
+    else starred.add(path);
+    state.config.starred = [...starred];
+    await apiPost("/api/config", { starred: state.config.starred });
+    updateWorkspaceVisibility();
+    renderSidebar();
+  }
+
+  async function openDailyNote() {
+    const res = await apiGet("/api/daily");
+    if (res.created) await refreshVault();
+    await openNote(res.path);
+  }
+
+  // Context menu
+  function showContextMenu(x, y, path, type) {
+    removeContextMenu();
+    const menu = document.createElement("div");
+    menu.className = "ctx-menu";
+    menu.style.left = `${Math.min(x, window.innerWidth - 190)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - 200)}px`;
+    const isStarred = (state.config.starred || []).includes(path);
+    const items = type === "folder"
+      ? [
+          { label: "New Note Here", fn: () => createNote(path) },
+          { label: "New Subfolder", fn: () => createFolder(path) },
+          { sep: true },
+          { label: "Rename", fn: () => renameItem(path) },
+          { label: "Move to Trash", danger: true, fn: () => deleteItem(path) },
+        ]
+      : [
+          { label: "Open Note", fn: () => openNote(path) },
+          { label: isStarred ? "Unstar" : "Star", fn: () => toggleStar(path) },
+          { label: "Copy Wikilink", fn: () => navigator.clipboard.writeText(`[[${path.split("/").pop().replace(/\.md$/i, "")}]]`).then(() => toast("Copied wikilink")) },
+          { sep: true },
+          { label: "Rename", fn: () => renameItem(path) },
+          { label: "Move to Trash", danger: true, fn: () => deleteItem(path) },
+        ];
+    for (const it of items) {
+      if (it.sep) {
+        const s = document.createElement("div");
+        s.className = "ctx-sep";
+        menu.appendChild(s);
+      } else {
+        const b = document.createElement("button");
+        b.className = `ctx-item ${it.danger ? "danger" : ""}`;
+        b.textContent = it.label;
+        b.addEventListener("click", () => { removeContextMenu(); it.fn(); });
+        menu.appendChild(b);
+      }
+    }
+    document.body.appendChild(menu);
+  }
+  function removeContextMenu() { $$(".ctx-menu").forEach((m) => m.remove()); }
+  document.addEventListener("click", removeContextMenu);
+
+  // Formatting actions
+  function applyFormat(fmt) {
+    const ed = $("#editor");
+    const s = ed.selectionStart, e = ed.selectionEnd;
+    const val = ed.value;
+    const sel = val.slice(s, e);
+    let rep = sel, cursorOffset = 0;
+
+    const wrap = (a, b, ph = "text") => {
+      const inner = sel || ph;
+      rep = `${a}${inner}${b}`;
+      cursorOffset = sel ? rep.length : a.length + inner.length;
+    };
+    const prefix = (p) => {
+      const lineStart = val.lastIndexOf("\n", s - 1) + 1;
+      const before = val.slice(0, lineStart);
+      const after = val.slice(lineStart);
+      ed.value = `${before}${p}${after}`;
+      ed.selectionStart = ed.selectionEnd = s + p.length;
+      ed.dispatchEvent(new Event("input"));
+      ed.focus();
+    };
+
+    switch (fmt) {
+      case "bold": wrap("**", "**", "bold"); break;
+      case "italic": wrap("*", "*", "italic"); break;
+      case "strike": wrap("~~", "~~", "text"); break;
+      case "mark": wrap("==", "==", "highlight"); break;
+      case "code": wrap("`", "`", "code"); break;
+      case "wikilink": wrap("[[", "]]", "Note Name"); break;
+      case "link":
+        rep = sel ? `[${sel}](url)` : "[text](url)";
+        cursorOffset = sel ? rep.length - 1 : 5;
+        break;
+      case "h1": return prefix("# ");
+      case "h2": return prefix("## ");
+      case "h3": return prefix("### ");
+      case "ul": return prefix("- ");
+      case "ol": return prefix("1. ");
+      case "task": return prefix("- [ ] ");
+      case "quote": return prefix("> ");
+      case "callout":
+        rep = "\n> [!note] Note\n> Details here\n";
+        break;
+      case "table":
+        rep = "\n| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n| Cell 1 | Cell 2 | Cell 3 |\n";
+        break;
+      case "codeblock":
+        rep = `\n\`\`\`\n${sel || "// code"}\n\`\`\`\n`;
+        break;
+      case "hr":
+        rep = "\n---\n";
+        break;
+    }
+
+    ed.value = val.slice(0, s) + rep + val.slice(e);
+    ed.selectionStart = ed.selectionEnd = cursorOffset ? s + cursorOffset : s + rep.length;
+    ed.dispatchEvent(new Event("input"));
+    ed.focus();
+  }
+
+  // Wikilink autocomplete
+  function checkAutocomplete() {
+    const ed = $("#editor");
+    const pos = ed.selectionStart;
+    const before = ed.value.slice(0, pos);
+    const idx = before.lastIndexOf("[[");
+    if (idx === -1 || before.slice(idx + 2).includes("]]") || before.slice(idx + 2).includes("\n")) {
+      hideAutocomplete();
+      return;
+    }
+    const q = before.slice(idx + 2).toLowerCase();
+    const matches = state.meta.notes
+      .filter((n) => n.name.toLowerCase().includes(q) || n.path.toLowerCase().includes(q))
+      .slice(0, 8);
+    if (!matches.length) { hideAutocomplete(); return; }
+    state.acItems = matches;
+    state.acIndex = 0;
+    state.acStart = idx + 2;
+    const popup = $("#acPopup");
+    const rect = ed.getBoundingClientRect();
+    popup.style.left = `${rect.left + 32}px`;
+    popup.style.top = `${rect.top + 60}px`;
+    popup.innerHTML = matches.map((n, i) =>
+      `<div class="ac-item ${i === 0 ? "active" : ""}" data-i="${i}"><span>${esc(n.name)}</span><small>${esc(n.path.includes("/") ? n.path.split("/").slice(0, -1).join("/") : "root")}</small></div>`
+    ).join("");
+    popup.querySelectorAll(".ac-item").forEach((el) =>
+      el.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        insertAutocomplete(state.acItems[+el.dataset.i]);
+      })
+    );
+    popup.classList.remove("hidden");
+  }
+
+  function hideAutocomplete() {
+    $("#acPopup").classList.add("hidden");
+    state.acItems = [];
+  }
+
+  function insertAutocomplete(note) {
+    const ed = $("#editor");
+    const pos = ed.selectionStart;
+    const val = ed.value;
+    const insert = `${note.name}]]`;
+    ed.value = val.slice(0, state.acStart) + insert + val.slice(pos);
+    ed.selectionStart = ed.selectionEnd = state.acStart + insert.length;
+    hideAutocomplete();
+    ed.dispatchEvent(new Event("input"));
+    ed.focus();
+  }
+
+  // Quick switcher
+  function openSwitcher() {
+    $("#switcherModal").classList.remove("hidden");
+    const inp = $("#switcherInput");
+    inp.value = "";
+    renderSwitcher("");
+    setTimeout(() => inp.focus(), 20);
+  }
+  function closeSwitcher() { $("#switcherModal").classList.add("hidden"); }
+
+  function renderSwitcher(q) {
+    const lq = q.trim().toLowerCase();
+    const commands = [
+      { kind: "cmd", label: "Create New Note", hint: "Ctrl+N", run: () => createNote("") },
+      { kind: "cmd", label: "Open Today's Daily Note", hint: "Ctrl+D", run: openDailyNote },
+      { kind: "cmd", label: "Toggle Graph View", hint: "Ctrl+G", run: () => toggleGraph(!state.graphOpen) },
+      { kind: "cmd", label: "Toggle Dark / Light Theme", hint: "Theme", run: toggleTheme },
+      { kind: "cmd", label: "Open Settings", hint: "Prefs", run: openSettings },
+    ];
+    const notes = state.meta.notes
+      .filter((n) => !lq || n.name.toLowerCase().includes(lq) || n.path.toLowerCase().includes(lq))
+      .slice(0, 20)
+      .map((n) => ({ kind: "note", label: n.name, hint: n.path, path: n.path }));
+    const cmds = commands.filter((c) => lq && c.label.toLowerCase().includes(lq));
+    const list = [...notes, ...(lq ? cmds : commands)];
+    if (lq && !notes.some((n) => n.label.toLowerCase() === lq)) {
+      list.push({
+        kind: "cmd",
+        label: `Create note "${q.trim()}"`,
+        hint: "New",
+        run: async () => {
+          const res = await apiPost("/api/create", { type: "note", path: q.trim() });
+          await refreshVault();
+          await openNote(res.path);
+        },
+      });
+    }
+    state.swItems = list;
+    state.swIndex = 0;
+    const container = $("#switcherList");
+    container.innerHTML = list.map((it, i) =>
+      `<div class="switcher-item ${i === 0 ? "active" : ""}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(it.hint)}</small></div>`
+    ).join("");
+    container.querySelectorAll(".switcher-item").forEach((el) =>
+      el.addEventListener("click", () => runSwitcherItem(+el.dataset.i))
+    );
+  }
+
+  function runSwitcherItem(i) {
+    const it = state.swItems[i];
+    if (!it) return;
+    closeSwitcher();
+    if (it.kind === "note") openNote(it.path);
+    else it.run();
+  }
+
+  // Graph view
+  let graphState = { nodes: [], edges: [], ox: 0, oy: 0, scale: 1, dragNode: null, pan: false, hover: null, raf: null, ro: null };
+
+  function toggleGraph(open) {
+    state.graphOpen = open;
+    $("#btnGraph").classList.toggle("active", open);
+    updateWorkspaceVisibility();
+    if (open) {
+      graphState.ox = 0;
+      graphState.oy = 0;
+      graphState.scale = 1;
+      resizeGraph();
+      buildGraphData();
+      if (!graphState.ro && typeof ResizeObserver !== "undefined") {
+        graphState.ro = new ResizeObserver(() => {
+          if (state.graphOpen) resizeGraph();
+        });
+        graphState.ro.observe($("#graphView"));
+      }
+      if (graphState.raf) cancelAnimationFrame(graphState.raf);
+      requestAnimationFrame(() => {
+        resizeGraph();
+        animateGraph();
+      });
+    } else {
+      if (graphState.raf) {
+        cancelAnimationFrame(graphState.raf);
+        graphState.raf = null;
+      }
+    }
+  }
+
+  function resizeGraph() {
+    const c = $("#graphCanvas");
+    const parent = c.parentElement;
+    if (!parent) return;
+    const r = parent.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    const targetW = Math.max(1, Math.round(r.width * dpr));
+    const targetH = Math.max(1, Math.round(r.height * dpr));
+    if (c.width !== targetW || c.height !== targetH) {
+      c.width = targetW;
+      c.height = targetH;
+    }
+  }
+
+  function buildGraphData() {
+    const c = $("#graphCanvas");
+    const rect = c.getBoundingClientRect();
+    const minDim = Math.max(180, Math.min(rect.width || 500, rect.height || 400));
+    const notes = state.meta.notes || [];
+    const byPath = new Map();
+    const baseR = notes.length <= 1 ? 0 : Math.min(minDim * 0.24, 110);
+    const nodes = notes.map((n, i) => {
+      const angle = (i / Math.max(1, notes.length)) * Math.PI * 2;
+      const r = baseR + (notes.length > 4 ? (i % 3) * 18 : 0);
+      const obj = {
+        id: n.path, label: n.name,
+        x: Math.cos(angle) * r, y: Math.sin(angle) * r,
+        vx: 0, vy: 0, deg: 0,
+      };
+      byPath.set(n.path, obj);
+      return obj;
+    });
+    const edges = [];
+    for (const e of state.meta.edges || []) {
+      const a = byPath.get(e.source), b = byPath.get(e.target);
+      if (a && b) { edges.push([a, b]); a.deg++; b.deg++; }
+    }
+    graphState.nodes = nodes;
+    graphState.edges = edges;
+    $("#graphStats").textContent = `${nodes.length} notes · ${edges.length} links`;
+  }
+
+  function animateGraph() {
+    if (!state.graphOpen) return;
+    const c = $("#graphCanvas");
+    const rect = c.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = rect.width;
+    const h = rect.height;
+    if (w <= 0 || h <= 0) {
+      graphState.raf = requestAnimationFrame(animateGraph);
+      return;
+    }
+    const targetW = Math.max(1, Math.round(w * dpr));
+    const targetH = Math.max(1, Math.round(h * dpr));
+    if (c.width !== targetW || c.height !== targetH) {
+      c.width = targetW;
+      c.height = targetH;
+    }
+
+    const ctx = c.getContext("2d");
+    const nodes = graphState.nodes;
+    const edges = graphState.edges;
+    const maxBound = Math.max(100, Math.min(w, h) * 0.42);
+
+    // Physics step (balanced gravity so unlinked notes stay nicely centered)
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      a.vx -= a.x * 0.015;
+      a.vy -= a.y * 0.015;
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d2 = dx * dx + dy * dy + 25;
+        if (d2 < 28000) {
+          const f = 140 / d2;
+          a.vx -= dx * f; a.vy -= dy * f;
+          b.vx += dx * f; b.vy += dy * f;
+        }
+      }
+    }
+    for (const [a, b] of edges) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const pull = (dist - 105) * 0.025;
+      a.vx += (dx / dist) * pull; a.vy += (dy / dist) * pull;
+      b.vx -= (dx / dist) * pull; b.vy -= (dy / dist) * pull;
+    }
+    for (const n of nodes) {
+      if (n === graphState.dragNode) continue;
+      n.vx *= 0.8; n.vy *= 0.8;
+      n.x += n.vx; n.y += n.vy;
+      // Softly keep unlinked nodes inside visible area
+      const dist = Math.hypot(n.x, n.y);
+      if (dist > maxBound) {
+        n.x *= maxBound / dist;
+        n.y *= maxBound / dist;
+      }
+    }
+
+    // Draw using explicit transform reset
+    const style = getComputedStyle(document.documentElement);
+    const accent = style.getPropertyValue("--accent").trim() || "#8b7cf6";
+    const border = style.getPropertyValue("--border").trim() || "#2a2a32";
+    const text = style.getPropertyValue("--text-primary").trim() || "#e8e8ee";
+    const muted = style.getPropertyValue("--text-secondary").trim() || "#a1a1b0";
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(w / 2 + graphState.ox, h / 2 + graphState.oy);
+    ctx.scale(graphState.scale, graphState.scale);
+
+    for (const [a, b] of edges) {
+      const active = graphState.hover && (a === graphState.hover || b === graphState.hover);
+      ctx.strokeStyle = active ? accent : border;
+      ctx.lineWidth = active ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "center";
+    for (const n of nodes) {
+      const r = 6 + Math.min(8, n.deg * 1.6);
+      const isActive = n.id === state.activeTab || n === graphState.hover;
+      ctx.fillStyle = isActive ? accent : muted;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isActive ? text : muted;
+      ctx.fillText(n.label, n.x, n.y + r + 15);
+    }
+    graphState.raf = requestAnimationFrame(animateGraph);
+  }
+
+  function screenToGraph(e) {
+    const c = $("#graphCanvas");
+    const rect = c.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left - rect.width / 2 - graphState.ox) / graphState.scale,
+      y: (e.clientY - rect.top - rect.height / 2 - graphState.oy) / graphState.scale,
+    };
+  }
+  function findGraphNode(x, y) {
+    return graphState.nodes.find((n) => Math.hypot(n.x - x, n.y - y) < 18) || null;
+  }
+
+  // Theme and settings
+  async function toggleTheme() {
+    state.config.theme = state.config.theme === "dark" ? "light" : "dark";
+    applyConfig();
+    await apiPost("/api/config", { theme: state.config.theme });
+  }
+
+  function openSettings() {
+    $("#setVault").value = state.config.vault || "";
+    $("#setFontSize").value = state.config.fontSize || 15;
+    $("#setFontLabel").textContent = state.config.fontSize || 15;
+    $("#setEditorMode").value = state.config.editorMode || "split";
+    $("#setLineNumbers").checked = !!state.config.showLineNumbers;
+    $("#setSpellcheck").checked = state.config.spellcheck !== false;
+    $("#settingsModal").classList.remove("hidden");
+  }
+  function closeSettings() { $("#settingsModal").classList.add("hidden"); }
+
+  async function saveSettings() {
+    const next = {
+      vault: $("#setVault").value.trim(),
+      fontSize: Number($("#setFontSize").value),
+      editorMode: $("#setEditorMode").value,
+      showLineNumbers: $("#setLineNumbers").checked,
+      spellcheck: $("#setSpellcheck").checked,
+    };
+    const oldVault = state.config.vault;
+    state.config = await apiPost("/api/config", next);
+    applyConfig();
+    closeSettings();
+    if (oldVault !== state.config.vault) {
+      state.openTabs = [];
+      state.activeTab = null;
+      await refreshVault();
+      renderTabs();
+      updateWorkspaceVisibility();
+      toast("Switched vault");
+    } else {
+      updateWorkspaceVisibility();
+      updateLineNumbers();
+      toast("Settings saved");
+    }
+  }
+
+  function exportActiveNote() {
+    const tab = getTab(state.activeTab);
+    if (!tab) return;
+    const blob = new Blob([tab.content], { type: "text/markdown;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = tab.name.endsWith(".md") ? tab.name : `${tab.name}.md`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast("Exported Markdown");
+  }
+
+  // Event listeners
+  $$(".rail-btn[data-panel]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const panel = btn.dataset.panel;
+      const sb = $("#sidebar");
+      if (state.activePanel === panel && !sb.classList.contains("hidden")) {
+        sb.classList.add("hidden");
+        btn.classList.remove("active");
+        return;
+      }
+      state.activePanel = panel;
+      sb.classList.remove("hidden");
+      $$(".rail-btn[data-panel]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderSidebar();
+      if (panel === "search") setTimeout(() => $("#searchInput").focus(), 20);
+    });
+  });
+
+  $("#btnDaily").addEventListener("click", openDailyNote);
+  $("#btnGraph").addEventListener("click", () => toggleGraph(!state.graphOpen));
+  $("#btnTheme").addEventListener("click", toggleTheme);
+  $("#btnSettings").addEventListener("click", openSettings);
+  $("#btnNewNote").addEventListener("click", () => createNote(""));
+  $("#btnTabAdd").addEventListener("click", () => createNote(""));
+  $("#btnNewFolder").addEventListener("click", () => createFolder(""));
+  $("#btnCollapseAll").addEventListener("click", () => { state.expandedFolders.clear(); renderSidebar(); });
+  $("#btnRefresh").addEventListener("click", () => refreshVault().then(() => toast("Vault refreshed")));
+  $("#btnStarNote").addEventListener("click", () => state.activeTab && toggleStar(state.activeTab));
+  $("#btnQuickOpen").addEventListener("click", openSwitcher);
+  $("#btnExport").addEventListener("click", exportActiveNote);
+  $("#welcomeNew").addEventListener("click", () => createNote(""));
+  $("#welcomeDaily").addEventListener("click", openDailyNote);
+  $("#welcomeQuick").addEventListener("click", openSwitcher);
+  $("#graphReset").addEventListener("click", () => { graphState.ox = 0; graphState.oy = 0; graphState.scale = 1; });
+  $("#graphClose").addEventListener("click", () => toggleGraph(false));
+
+  $("#btnRightPanel").addEventListener("click", () => {
+    state.rightPanelOpen = !state.rightPanelOpen;
+    $("#rightPanel").classList.toggle("hidden", !state.rightPanelOpen);
+    $("#btnRightPanel").classList.toggle("active", state.rightPanelOpen);
+    if (state.rightPanelOpen) renderRightPanel();
+  });
+  $$(".rp-tab").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.rightTab = b.dataset.rptab;
+      $$(".rp-tab").forEach((x) => x.classList.toggle("active", x === b));
+      renderRightPanel();
+    })
+  );
+
+  $$("#modeSwitch .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.editorMode = b.dataset.mode;
+      updateWorkspaceVisibility();
+    })
+  );
+  $$(".fmt-btn[data-fmt]").forEach((b) => b.addEventListener("click", () => applyFormat(b.dataset.fmt)));
+
+  $("#searchInput").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(e.target.value), 160);
+  });
+
+  // Editor input & scroll sync
+  const ed = $("#editor");
+  ed.addEventListener("input", () => {
+    const tab = getTab(state.activeTab);
+    if (!tab) return;
+    tab.content = ed.value;
+    updatePreviewAndMeta();
+    updateLineNumbers();
+    updateStats();
+    markDirtyAndSave(tab);
+    checkAutocomplete();
+  });
+  ed.addEventListener("click", updateStats);
+  ed.addEventListener("keyup", (e) => {
+    updateStats();
+    if (!["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) checkAutocomplete();
+  });
+  ed.addEventListener("keydown", (e) => {
+    // Autocomplete nav
+    if (state.acItems.length) {
+      if (e.key === "ArrowDown") { e.preventDefault(); state.acIndex = (state.acIndex + 1) % state.acItems.length; $$(".ac-item").forEach((x, i) => x.classList.toggle("active", i === state.acIndex)); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); state.acIndex = (state.acIndex - 1 + state.acItems.length) % state.acItems.length; $$(".ac-item").forEach((x, i) => x.classList.toggle("active", i === state.acIndex)); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); insertAutocomplete(state.acItems[state.acIndex]); return; }
+      if (e.key === "Escape") { hideAutocomplete(); return; }
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const s = ed.selectionStart, end = ed.selectionEnd;
+      ed.value = ed.value.slice(0, s) + "  " + ed.value.slice(end);
+      ed.selectionStart = ed.selectionEnd = s + 2;
+      ed.dispatchEvent(new Event("input"));
+    }
+  });
+  ed.addEventListener("scroll", () => {
+    $("#lineNumbers").scrollTop = ed.scrollTop;
+    if (state.editorMode !== "split" || state.syncingScroll) return;
+    state.syncingScroll = true;
+    const prev = $("#previewPane");
+    const ratio = ed.scrollTop / Math.max(1, ed.scrollHeight - ed.clientHeight);
+    prev.scrollTop = ratio * (prev.scrollHeight - prev.clientHeight);
+    setTimeout(() => { state.syncingScroll = false; }, 20);
+  });
+
+  // Graph interactions
+  const gc = $("#graphCanvas");
+  gc.addEventListener("mousedown", (e) => {
+    const pt = screenToGraph(e);
+    const n = findGraphNode(pt.x, pt.y);
+    if (n) { graphState.dragNode = n; graphState._dragMoved = false; }
+    else { graphState.pan = { x: e.clientX, y: e.clientY }; }
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!state.graphOpen) return;
+    if (graphState.dragNode) {
+      const pt = screenToGraph(e);
+      graphState.dragNode.x = pt.x;
+      graphState.dragNode.y = pt.y;
+      graphState._dragMoved = true;
+    } else if (graphState.pan) {
+      graphState.ox += e.clientX - graphState.pan.x;
+      graphState.oy += e.clientY - graphState.pan.y;
+      graphState.pan = { x: e.clientX, y: e.clientY };
+    } else {
+      const pt = screenToGraph(e);
+      graphState.hover = findGraphNode(pt.x, pt.y);
+    }
+  });
+  window.addEventListener("mouseup", () => {
+    if (graphState.dragNode && !graphState._dragMoved) {
+      openNote(graphState.dragNode.id);
+    }
+    graphState.dragNode = null;
+    graphState.pan = false;
+  });
+  gc.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    graphState.scale = Math.max(0.35, Math.min(3, graphState.scale * (e.deltaY > 0 ? 0.9 : 1.1)));
+  }, { passive: false });
+  window.addEventListener("resize", () => state.graphOpen && resizeGraph());
+
+  // Sidebar Resizer
+  const resizer = $("#sidebarResizer");
+  let resizing = false;
+  resizer.addEventListener("mousedown", () => { resizing = true; resizer.classList.add("dragging"); });
+  window.addEventListener("mousemove", (e) => {
+    if (!resizing) return;
+    const w = Math.max(170, Math.min(480, e.clientX - 46));
+    $("#sidebar").style.width = `${w}px`;
+  });
+  window.addEventListener("mouseup", () => { resizing = false; resizer.classList.remove("dragging"); });
+
+  // Modals
+  $("#settingsClose").addEventListener("click", closeSettings);
+  $("#settingsCancel").addEventListener("click", closeSettings);
+  $("#settingsSave").addEventListener("click", saveSettings);
+  $("#setFontSize").addEventListener("input", (e) => { $("#setFontLabel").textContent = e.target.value; });
+  $("#settingsModal").addEventListener("click", (e) => { if (e.target.id === "settingsModal") closeSettings(); });
+  $("#switcherModal").addEventListener("click", (e) => { if (e.target.id === "switcherModal") closeSwitcher(); });
+  $("#switcherInput").addEventListener("input", (e) => renderSwitcher(e.target.value));
+  $("#switcherInput").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); state.swIndex = (state.swIndex + 1) % Math.max(1, state.swItems.length); $$(".switcher-item").forEach((x, i) => x.classList.toggle("active", i === state.swIndex)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); state.swIndex = (state.swIndex - 1 + state.swItems.length) % Math.max(1, state.swItems.length); $$(".switcher-item").forEach((x, i) => x.classList.toggle("active", i === state.swIndex)); }
+    else if (e.key === "Enter") { e.preventDefault(); runSwitcherItem(state.swIndex); }
+    else if (e.key === "Escape") closeSwitcher();
+  });
+
+  // Global keyboard shortcuts (capture phase + e.code for layout independence)
+  const toggleSidebar = () => {
+    $("#sidebar").classList.toggle("hidden");
+  };
+  const openSearchPanel = () => {
+    state.activePanel = "search";
+    $("#sidebar").classList.remove("hidden");
+    $$(".rail-btn[data-panel]").forEach((b) => b.classList.toggle("active", b.dataset.panel === "search"));
+    renderSidebar();
+    setTimeout(() => $("#searchInput").focus(), 20);
+  };
+
+  window.addEventListener("keydown", (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const code = e.code || "";
+    const key = (e.key || "").toLowerCase();
+    const inEditor = document.activeElement === ed;
+
+    if (e.key === "Escape") {
+      closeSwitcher();
+      closeSettings();
+      if (state.graphOpen) toggleGraph(false);
+      hideAutocomplete();
+      removeContextMenu();
+      return;
+    }
+
+    if (!mod || e.altKey) return;
+
+    const isKey = (letter, expectedCode) => key === letter || code === expectedCode;
+
+    if (isKey("p", "KeyP") || isKey("o", "KeyO")) {
+      e.preventDefault(); e.stopPropagation();
+      openSwitcher();
+    } else if (isKey("n", "KeyN") && e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      createFolder("");
+    } else if (isKey("n", "KeyN") && !e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      createNote("");
+    } else if (isKey("d", "KeyD") && !e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      openDailyNote();
+    } else if (isKey("g", "KeyG") && !e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      toggleGraph(!state.graphOpen);
+    } else if (isKey("s", "KeyS") && !e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      const t = getTab(state.activeTab);
+      if (t) saveNote(t);
+    } else if (isKey("t", "KeyT") && !e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      toggleTheme();
+    } else if (key === "\\" || code === "Backslash") {
+      e.preventDefault(); e.stopPropagation();
+      toggleSidebar();
+    } else if (isKey("e", "KeyE") && !e.shiftKey) {
+      e.preventDefault(); e.stopPropagation();
+      const order = ["edit", "split", "preview"];
+      state.editorMode = order[(order.indexOf(state.editorMode) + 1) % 3];
+      updateWorkspaceVisibility();
+    } else if (isKey("w", "KeyW") && !e.shiftKey) {
+      if (state.activeTab) {
+        e.preventDefault(); e.stopPropagation();
+        closeTab(state.activeTab);
+      }
+    } else if (key === "," || code === "Comma") {
+      e.preventDefault(); e.stopPropagation();
+      openSettings();
+    } else if (isKey("f", "KeyF")) {
+      e.preventDefault(); e.stopPropagation();
+      openSearchPanel();
+    } else if (isKey("b", "KeyB") && inEditor) {
+      e.preventDefault(); e.stopPropagation();
+      applyFormat("bold");
+    } else if (isKey("i", "KeyI") && inEditor) {
+      e.preventDefault(); e.stopPropagation();
+      applyFormat("italic");
+    } else if (isKey("k", "KeyK")) {
+      e.preventDefault(); e.stopPropagation();
+      if (inEditor) applyFormat(e.shiftKey ? "wikilink" : "link");
+      else openSwitcher();
+    }
+  }, true);
+
+  loadInitial();
+})();
+</script>
+</body>
+</html>
